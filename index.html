@@ -1,0 +1,560 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Metric tracker</title>
+  <style>
+:root {
+  --bg: #f5f6f8; --card: #ffffff; --ink: #141a26; --muted: #5b6474; --line: #e3e6ec; --grid: #edf0f4;
+  --target: #7b8494; --c1: #2563eb; --c2: #ea580c; --c3: #15803d; --c4: #7c3aed; --c5: #dc2626;
+  --bad: #b91c1c; --good: #15803d; --notice-bg: #fff6e5; --notice-ink: #7a4b00;
+  color-scheme: light;
+}
+@media (prefers-color-scheme: dark) {
+  :root:not([data-theme="light"]) {
+    --bg: #0d1220; --card: #161d2e; --ink: #e7ebf3; --muted: #9aa4b6; --line: #27314a; --grid: #1f283d;
+    --target: #8c96a8; --c1: #60a5fa; --c2: #fb923c; --c3: #4ade80; --c4: #c084fc; --c5: #f87171;
+    --bad: #f87171; --good: #4ade80; --notice-bg: #3a2a0d; --notice-ink: #fcd34d;
+    color-scheme: dark;
+  }
+}
+:root[data-theme="dark"] {
+  --bg: #0d1220; --card: #161d2e; --ink: #e7ebf3; --muted: #9aa4b6; --line: #27314a; --grid: #1f283d;
+  --target: #8c96a8; --c1: #60a5fa; --c2: #fb923c; --c3: #4ade80; --c4: #c084fc; --c5: #f87171;
+  --bad: #f87171; --good: #4ade80; --notice-bg: #3a2a0d; --notice-ink: #fcd34d;
+  color-scheme: dark;
+}
+* { box-sizing: border-box; }
+body { margin: 0; background: var(--bg); color: var(--ink); font: 14px/1.45 system-ui, -apple-system, "Segoe UI", Roboto, Arial, sans-serif; }
+.wrap { max-width: 1280px; margin: 0 auto; padding: 16px 16px 40px; }
+.top { display: flex; justify-content: space-between; align-items: flex-start; gap: 12px; flex-wrap: wrap; }
+h1 { font-size: 20px; margin: 0; font-weight: 650; }
+h2 { font-size: 15px; margin: 0; font-weight: 650; }
+h3 { font-size: 14px; margin: 0; font-weight: 600; }
+.sub, .hint, .foot { color: var(--muted); font-size: 12px; margin: 3px 0 0; }
+.filters { display: flex; flex-wrap: wrap; gap: 10px; align-items: flex-end; margin: 14px 0; }
+label { display: flex; flex-direction: column; gap: 4px; font-size: 12px; color: var(--muted); }
+select, button { font: inherit; font-size: 14px; color: var(--ink); background: var(--card); border: 1px solid var(--line); border-radius: 8px; padding: 7px 10px; min-height: 36px; }
+button { cursor: pointer; }
+select:hover, button:hover { border-color: var(--muted); }
+.notice { background: var(--notice-bg); color: var(--notice-ink); border-radius: 10px; padding: 10px 12px; margin-bottom: 12px; font-size: 13px; }
+.kpis { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 170px), 1fr)); gap: 10px; margin-bottom: 12px; }
+.kpi { background: var(--card); border: 1px solid var(--line); border-radius: 12px; padding: 12px 14px; min-width: 0; }
+.kpi .label { font-size: 12px; color: var(--muted); }
+.kpi .value { font-size: 24px; font-weight: 650; margin: 2px 0; font-variant-numeric: tabular-nums; }
+.kpi .bad { color: var(--bad); }
+.kpi .good { color: var(--good); }
+.charts { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 320px), 1fr)); gap: 12px; margin-bottom: 12px; }
+.card { background: var(--card); border: 1px solid var(--line); border-radius: 12px; padding: 14px; min-width: 0; margin-bottom: 12px; }
+.charts .card { margin-bottom: 0; }
+.chart { display: block; width: 100%; height: auto; }
+.chart text { fill: var(--muted); font-size: 11px; }
+.chart .grid { stroke: var(--grid); stroke-width: 1; }
+.chart .line { fill: none; stroke-width: 2; stroke-linejoin: round; }
+.legend { display: flex; flex-wrap: wrap; gap: 4px 14px; font-size: 12px; color: var(--muted); margin-top: 6px; }
+.legend i { display: inline-block; width: 11px; height: 11px; border-radius: 3px; margin-right: 6px; vertical-align: -1px; }
+.legend i.ln { height: 0; width: 16px; border-top: 3px solid; border-radius: 0; vertical-align: 3px; }
+.legend i.dash { border-top-style: dashed; }
+.empty { color: var(--muted); font-size: 13px; padding: 40px 0; text-align: center; }
+.gaps { margin: 8px 0 0; padding-left: 18px; font-size: 13px; }
+.gaps li { margin: 3px 0; }
+.table-wrap { overflow-x: auto; margin-top: 8px; }
+table { border-collapse: collapse; width: 100%; font-size: 12px; font-variant-numeric: tabular-nums; }
+th, td { padding: 6px 8px; border-bottom: 1px solid var(--line); text-align: right; white-space: nowrap; }
+th:nth-child(-n+2), td:nth-child(-n+2) { text-align: left; }
+thead th { position: sticky; top: 0; background: var(--card); color: var(--muted); font-weight: 600; }
+@media (max-width: 560px) {
+  .top { flex-direction: column; }
+  .kpi .value { font-size: 20px; }
+}
+</style>
+
+</head>
+<body>
+  <div class="wrap">
+    <header class="top">
+      <div>
+        <h1>Plan vs executed</h1>
+        <p class="sub" id="updated">Loading the tracker…</p>
+      </div>
+      <button id="refresh" type="button">Refresh</button>
+    </header>
+
+    <section class="filters" aria-label="Filters">
+      <label>Year <select id="year"></select></label>
+      <label>From <select id="from"></select></label>
+      <label>To <select id="to"></select></label>
+      <button id="last13" type="button">Last 13 weeks</button>
+    </section>
+
+    <div id="notice" class="notice" hidden></div>
+    <section class="kpis" id="kpis" aria-label="Key figures"></section>
+    <section class="charts" id="charts" aria-label="Charts"></section>
+
+    <section class="card">
+      <h2>Data gaps in this range</h2>
+      <p class="hint">Fill these in the tracker. Open weeks are still in progress, so they are not flagged.</p>
+      <ul class="gaps" id="gaps"></ul>
+    </section>
+
+    <section class="card">
+      <h2>Weekly detail</h2>
+      <div class="table-wrap"><table id="detail"></table></div>
+    </section>
+
+    <p class="foot">Box-weighted figures weight each week by its box count. Every number is read from the tracker, so it matches the sheet.</p>
+  </div>
+  <script>
+// Small SVG chart renderer. No external libraries, so it runs inside Apps Script.
+var SVG_NS = 'http://www.w3.org/2000/svg';
+
+function svgEl(tag, attrs) {
+  var node = document.createElementNS(SVG_NS, tag);
+  Object.keys(attrs).forEach(function (k) { node.setAttribute(k, attrs[k]); });
+  return node;
+}
+
+function svgTitle(node, text) {
+  var t = document.createElementNS(SVG_NS, 'title');
+  t.textContent = text;
+  node.appendChild(t);
+}
+
+function niceCeil(v) {
+  if (!(v > 0)) return 1;
+  var p = Math.pow(10, Math.floor(Math.log(v) / Math.LN10));
+  var f = v / p;
+  var nf = f <= 1 ? 1 : f <= 2 ? 2 : f <= 2.5 ? 2.5 : f <= 5 ? 5 : 10;
+  return nf * p;
+}
+
+function numText(v, dec, unit) {
+  return Number(v).toLocaleString('en-GB', { minimumFractionDigits: dec, maximumFractionDigits: dec }) + (unit || '');
+}
+
+/**
+ * Draws a chart into host.
+ * opt: { labels: [], type: 'line' | 'bar' | 'stack',
+ *        series: [{ name, values: [], color, dash }], dec, unit, yMin, yMax }
+ * Null values leave a gap, so weeks without data show as gaps rather than zeros.
+ */
+function drawChart(host, opt) {
+  host.innerHTML = '';
+  var n = opt.labels.length;
+  var hasValue = opt.series.some(function (s) {
+    return s.values.some(function (v) { return v != null; });
+  });
+  if (!hasValue) {
+    host.innerHTML = '<p class="empty">No values in this range</p>';
+    return;
+  }
+
+  var W = 640, H = 240, pl = 48, pr = 12, pt = 12, pb = 26;
+  var iw = W - pl - pr, ih = H - pt - pb;
+  var dec = opt.dec || 0;
+  var yMin = opt.yMin != null ? opt.yMin : 0;
+
+  var totals = [];
+  if (opt.type === 'stack') {
+    for (var k = 0; k < n; k++) {
+      var sum = 0;
+      opt.series.forEach(function (se) { sum += se.values[k] || 0; });
+      totals.push(sum);
+    }
+  } else {
+    opt.series.forEach(function (se) {
+      se.values.forEach(function (v) { if (v != null) totals.push(v); });
+    });
+  }
+  var yMax = opt.yMax != null ? opt.yMax : niceCeil(Math.max.apply(null, totals));
+
+  function xAt(i) { return pl + iw * (i + 0.5) / n; }
+  function yAt(v) {
+    var f = (v - yMin) / (yMax - yMin);
+    f = Math.max(0, Math.min(1, f));
+    return pt + ih - f * ih;
+  }
+
+  var svg = svgEl('svg', { viewBox: '0 0 ' + W + ' ' + H, class: 'chart', role: 'img' });
+
+  // gridlines and y labels
+  for (var t = 0; t <= 4; t++) {
+    var val = yMin + (yMax - yMin) * t / 4;
+    var gy = yAt(val);
+    svg.appendChild(svgEl('line', { x1: pl, x2: W - pr, y1: gy, y2: gy, class: 'grid' }));
+    var yl = svgEl('text', { x: pl - 6, y: gy + 4, 'text-anchor': 'end' });
+    yl.textContent = numText(val, dec, opt.unit);
+    svg.appendChild(yl);
+  }
+
+  // x labels, thinned when there are many weeks
+  var step = Math.ceil(n / 14);
+  for (var j = 0; j < n; j += step) {
+    var xl = svgEl('text', { x: xAt(j).toFixed(1), y: H - 8, 'text-anchor': 'middle' });
+    xl.textContent = opt.labels[j];
+    svg.appendChild(xl);
+  }
+
+  var label = function (i, se, v) {
+    return opt.labels[i] + ' ' + se.name + ': ' + numText(v, dec, opt.unit);
+  };
+
+  if (opt.type === 'stack') {
+    var bw = Math.max(4, iw / n * 0.62);
+    for (var i = 0; i < n; i++) {
+      var base = 0;
+      opt.series.forEach(function (se) {
+        var v = se.values[i];
+        if (v == null || v <= 0) return;
+        var top = yAt(base + v), bottom = yAt(base);
+        var r = svgEl('rect', { x: (xAt(i) - bw / 2).toFixed(1), y: top.toFixed(1), width: bw.toFixed(1), height: Math.max(0, bottom - top).toFixed(1), style: 'fill:' + se.color });
+        svgTitle(r, label(i, se, v));
+        svg.appendChild(r);
+        base += v;
+      });
+    }
+  } else if (opt.type === 'bar') {
+    var bw2 = Math.max(4, iw / n * 0.62);
+    opt.series.forEach(function (se) {
+      se.values.forEach(function (v, i2) {
+        if (v == null) return;
+        var top2 = yAt(v), bottom2 = yAt(yMin);
+        var r2 = svgEl('rect', { x: (xAt(i2) - bw2 / 2).toFixed(1), y: top2.toFixed(1), width: bw2.toFixed(1), height: Math.max(0, bottom2 - top2).toFixed(1), style: 'fill:' + se.color });
+        svgTitle(r2, label(i2, se, v));
+        svg.appendChild(r2);
+      });
+    });
+  } else {
+    opt.series.forEach(function (se) {
+      var d = '', pen = false;
+      se.values.forEach(function (v, i3) {
+        if (v == null) { pen = false; return; }
+        d += (pen ? ' L ' : ' M ') + xAt(i3).toFixed(1) + ' ' + yAt(v).toFixed(1);
+        pen = true;
+      });
+      if (d) {
+        svg.appendChild(svgEl('path', { d: d.trim(), class: 'line', style: 'stroke:' + se.color + (se.dash ? '; stroke-dasharray: 5 4' : '') }));
+      }
+      se.values.forEach(function (v, i4) {
+        if (v == null) return;
+        var dot = svgEl('circle', { cx: xAt(i4).toFixed(1), cy: yAt(v).toFixed(1), r: se.dash ? 2 : 3, style: 'fill:' + se.color });
+        svgTitle(dot, label(i4, se, v));
+        svg.appendChild(dot);
+      });
+    });
+  }
+
+  host.appendChild(svg);
+
+  var legend = document.createElement('div');
+  legend.className = 'legend';
+  opt.series.forEach(function (se) {
+    var item = document.createElement('span');
+    var sw = document.createElement('i');
+    if (opt.type === 'line') {
+      sw.className = 'ln' + (se.dash ? ' dash' : '');
+      sw.style.borderTopColor = se.color;
+    } else {
+      sw.style.background = se.color;
+    }
+    item.appendChild(sw);
+    item.appendChild(document.createTextNode(se.name));
+    legend.appendChild(item);
+  });
+  host.appendChild(legend);
+}
+</script>
+
+  <script>
+var STATE = { data: null, year: null, from: 1, to: 1 };
+
+function $(id) { return document.getElementById(id); }
+function pad2(n) { return String(n).length < 2 ? '0' + n : String(n); }
+function opt(value, text) {
+  var o = document.createElement('option');
+  o.value = value;
+  o.textContent = text;
+  return o;
+}
+function isNum(v) { return v != null && !isNaN(v); }
+function avg(xs) {
+  var v = xs.filter(isNum);
+  return v.length ? v.reduce(function (a, b) { return a + b; }, 0) / v.length : null;
+}
+function sum(xs) {
+  var v = xs.filter(isNum);
+  return v.length ? v.reduce(function (a, b) { return a + b; }, 0) : null;
+}
+/** Axis range for level charts (headcount, MPB): a little below the lowest and above the highest value. */
+function bounds(series, step) {
+  var vals = [];
+  series.forEach(function (se) { se.values.forEach(function (v) { if (isNum(v)) vals.push(v); }); });
+  if (!vals.length) return {};
+  var lo = Math.min.apply(null, vals), hi = Math.max.apply(null, vals);
+  var pad = Math.max((hi - lo) * 0.25, step);
+  var yMin = Math.max(0, Math.floor((lo - pad) / step) * step);
+  var steps = Math.max(4, Math.ceil((hi + pad - yMin) / step / 4) * 4);   // whole ticks: 4 equal intervals
+  return { yMin: yMin, yMax: yMin + steps * step };
+}
+/** Average of measure a weighted by boxes, using only weeks where a and b are both present. */
+function wavgPair(ws, a, b) {
+  var na = 0, nb = 0, den = 0;
+  ws.forEach(function (w) {
+    if (isNum(w[a]) && isNum(w[b]) && w.box > 0) {
+      na += w[a] * w.box;
+      nb += w[b] * w.box;
+      den += w.box;
+    }
+  });
+  return den ? { a: na / den, b: nb / den } : { a: null, b: null };
+}
+function fmtDec(v, d) {
+  if (!isNum(v)) return 'n/a';
+  return Number(v).toLocaleString('en-GB', { minimumFractionDigits: d, maximumFractionDigits: d });
+}
+function cell(v, d) { return isNum(v) ? fmtDec(v, d) : '–'; }
+function signText(x, d) {
+  return (x > 0 ? '+' : x < 0 ? '−' : '') + fmtDec(Math.abs(x), d);
+}
+function vsTarget(a, b, d, unit, diffUnit) {
+  if (!isNum(a) || !isNum(b)) return 'no target in range';
+  return 'target ' + fmtDec(b, d) + (unit || '') + ' · ' + signText(a - b, d) + (diffUnit || '');
+}
+
+function showNotice(text) {
+  var n = $('notice');
+  n.textContent = text;
+  n.hidden = false;
+}
+function hideNotice() { $('notice').hidden = true; }
+
+function load() {
+  $('updated').textContent = 'Loading the tracker…';
+  fetch('data.json', { cache: 'no-store' }).then(function (r) { if (!r.ok) throw new Error('HTTP ' + r.status); return r.json(); }).then(onData).catch(onError);
+}
+function onError(err) {
+  $('updated').textContent = 'Could not load the tracker';
+  showNotice('The dashboard could not read the tracker (' + (err && err.message ? err.message : err) + '). Press Refresh to try again.');
+}
+
+function setDefaultRange() {
+  var yr = STATE.data.years[STATE.year];
+  if (yr.latestWeek > 0) {
+    STATE.to = yr.latestWeek;
+    STATE.from = Math.max(1, yr.latestWeek - 12);      // last 13 weeks with data
+  } else {
+    STATE.from = 1;
+    STATE.to = yr.weeks.length;
+  }
+}
+function weekText(w) {
+  return 'W' + pad2(w.week) + ' (from ' + w.start + ')' + (w.ended ? '' : ' open');
+}
+function fillWeekSelects() {
+  var weeks = STATE.data.years[STATE.year].weeks;
+  var from = $('from'), to = $('to');
+  from.innerHTML = '';
+  to.innerHTML = '';
+  weeks.forEach(function (w) {
+    from.appendChild(opt(w.week, weekText(w)));
+    to.appendChild(opt(w.week, weekText(w)));
+  });
+  from.value = STATE.from;
+  to.value = STATE.to;
+}
+
+function onData(data) {
+  if (!data || !data.years || !Object.keys(data.years).length) {
+    $('updated').textContent = 'No data yet';
+    showNotice('No data yet. The first refresh runs at 10:00 (Dublin time). To load it now, run "Refresh dashboard data" in GitHub Actions.');
+    return;
+  }
+  STATE.data = data;
+  $('updated').textContent = 'Updated ' + data.generatedAt + ' (Dublin time)';
+  var years = Object.keys(data.years).sort();
+  if (!STATE.year || !data.years[STATE.year]) {
+    STATE.year = years.filter(function (y) { return data.years[y].latestWeek > 0; }).pop() || years[years.length - 1];
+    setDefaultRange();
+  }
+  var ys = $('year');
+  ys.innerHTML = '';
+  years.forEach(function (y) { ys.appendChild(opt(y, y)); });
+  ys.value = STATE.year;
+  fillWeekSelects();
+  render();
+}
+
+function onYearChange() {
+  STATE.year = $('year').value;
+  setDefaultRange();
+  fillWeekSelects();
+  render();
+}
+function onRangeChange() {
+  var f = +$('from').value, t = +$('to').value;
+  if (f > t) { var tmp = f; f = t; t = tmp; }
+  STATE.from = f;
+  STATE.to = t;
+  $('from').value = f;
+  $('to').value = t;
+  render();
+}
+function onLast13() {
+  setDefaultRange();
+  $('from').value = STATE.from;
+  $('to').value = STATE.to;
+  render();
+}
+
+function rangeWeeks() {
+  return STATE.data.years[STATE.year].weeks.filter(function (w) {
+    return w.week >= STATE.from && w.week <= STATE.to;
+  });
+}
+
+function render() {
+  var ws = rangeWeeks();
+  var anyData = ws.some(function (w) { return w.hasData; });
+  if (anyData) { hideNotice(); } else { showNotice('No executed data is loaded for ' + STATE.year + ' in this range yet.'); }
+  renderKpis(ws);
+  renderCharts(ws);
+  renderGaps(ws);
+  renderTable(ws);
+}
+
+function renderKpis(ws) {
+  var host = $('kpis');
+  host.innerHTML = '';
+  var withData = ws.filter(function (w) { return w.hasData; });
+  var boxes = sum(ws.map(function (w) { return w.box; }));
+  var boxWeeks = ws.filter(function (w) { return isNum(w.box); }).length;
+  var hcAct = avg(withData.map(function (w) { return w.hcActual; }));
+  var hcPlan = avg(withData.map(function (w) { return w.hcPlan; }));
+  var mpb = wavgPair(ws, 'mpbWorked', 'mpbWorkedTarget');
+  var err = wavgPair(ws, 'prodErr', 'prodErrTarget');
+  var fill = avg(ws.map(function (w) { return w.fillActual; }));
+  var hours = sum(ws.map(function (w) { return w.hoursTotal; }));
+  var prodHours = sum(ws.map(function (w) { return w.hoursProd; }));
+  var hcDiff = isNum(hcAct) && isNum(hcPlan) && hcPlan ? signText(100 * (hcAct / hcPlan - 1), 1) + '% vs plan' : '';
+
+  var tiles = [
+    { label: 'Boxes', value: fmtDec(boxes, 0), sub: boxWeeks ? fmtDec(boxes / boxWeeks, 0) + ' a week over ' + boxWeeks + ' weeks' : 'no counts in range' },
+    { label: 'Head count (average)', value: fmtDec(hcAct, 0), sub: 'plan ' + fmtDec(hcPlan, 0) + (hcDiff ? ' · ' + hcDiff : '') },
+    { label: 'Worked MPB (box-weighted)', value: fmtDec(mpb.a, 2), sub: vsTarget(mpb.a, mpb.b, 2, '', ''), cls: isNum(mpb.a) && isNum(mpb.b) ? (mpb.a > mpb.b ? 'bad' : 'good') : '' },
+    { label: 'Production error rate (box-weighted)', value: isNum(err.a) ? fmtDec(err.a, 2) + '%' : 'n/a', sub: vsTarget(err.a, err.b, 2, '%', ' pts'), cls: isNum(err.a) && isNum(err.b) ? (err.a > err.b ? 'bad' : 'good') : '' },
+    { label: 'Agency fill rate (average)', value: isNum(fill) ? fmtDec(fill, 1) + '%' : 'n/a', sub: 'target column empty in tracker' },
+    { label: 'Worked hours', value: fmtDec(hours, 0), sub: isNum(hours) && hours > 0 ? fmtDec(100 * prodHours / hours, 0) + '% production' : '' }
+  ];
+  tiles.forEach(function (t) {
+    var card = document.createElement('div');
+    card.className = 'kpi';
+    var l = document.createElement('div'); l.className = 'label'; l.textContent = t.label;
+    var v = document.createElement('div'); v.className = 'value ' + (t.cls || ''); v.textContent = t.value;
+    var s = document.createElement('div'); s.className = 'sub'; s.textContent = t.sub || '';
+    card.appendChild(l); card.appendChild(v); card.appendChild(s);
+    host.appendChild(card);
+  });
+}
+
+function renderCharts(ws) {
+  var host = $('charts');
+  host.innerHTML = '';
+  var labels = ws.map(function (w) { return 'W' + pad2(w.week); });
+  function col(key) { return ws.map(function (w) { return w[key]; }); }
+  var specs = [
+    { title: 'Boxes per week', hint: 'A week showing "Add URL PT" has no bar.', type: 'bar', dec: 0,
+      series: [{ name: 'Boxes', values: col('box'), color: 'var(--c1)' }] },
+    { title: 'Head count: actual vs planned', hint: 'Heads on the week. Axis is zoomed to the data.', type: 'line', dec: 0, auto: true, step: 50,
+      series: [{ name: 'Actual', values: col('hcActual'), color: 'var(--c1)' }, { name: 'Planned', values: col('hcPlan'), color: 'var(--target)', dash: true }] },
+    { title: 'Worked hours: production and support', hint: 'Stacked, so the full height is total worked hours.', type: 'stack', dec: 0,
+      series: [{ name: 'Production', values: col('hoursProd'), color: 'var(--c1)' }, { name: 'Support', values: col('hoursSupport'), color: 'var(--c3)' }] },
+    { title: 'Worked MPB vs target', hint: 'Man-hours per box. Above the dashed line means more hours per box than planned.', type: 'line', dec: 2, auto: true, step: 0.5,
+      series: [{ name: 'Worked', values: col('mpbWorked'), color: 'var(--c1)' }, { name: 'Target', values: col('mpbWorkedTarget'), color: 'var(--target)', dash: true }] },
+    { title: 'Production MPB vs target', hint: 'Production hours per box.', type: 'line', dec: 2, auto: true, step: 0.5,
+      series: [{ name: 'Production', values: col('mpbProd'), color: 'var(--c3)' }, { name: 'Target', values: col('mpbProdTarget'), color: 'var(--target)', dash: true }] },
+    { title: 'Support MPB vs target', hint: 'Support department hours per box.', type: 'line', dec: 2, auto: true, step: 0.5,
+      series: [{ name: 'Support', values: col('mpbSupport'), color: 'var(--c4)' }, { name: 'Target', values: col('mpbSupportTarget'), color: 'var(--target)', dash: true }] },
+    { title: 'Error rate per box', hint: 'Production error rate against its target, with kitting and ASL. Weeks not yet loaded show as gaps.', type: 'line', dec: 2, unit: '%',
+      series: [{ name: 'Production', values: col('prodErr'), color: 'var(--c5)' }, { name: 'Target', values: col('prodErrTarget'), color: 'var(--target)', dash: true }, { name: 'Kitting', values: col('kitErr'), color: 'var(--c2)' }, { name: 'ASL', values: col('aslErr'), color: 'var(--c4)' }] },
+    { title: 'Agency fill rate', hint: 'The target column is empty in the tracker, so only actuals are shown.', type: 'line', dec: 1, unit: '%', yMin: 80, yMax: 100,
+      series: [{ name: 'Fill rate', values: col('fillActual'), color: 'var(--c1)' }] }
+  ];
+  specs.forEach(function (s) {
+    var card = document.createElement('article');
+    card.className = 'card';
+    var h = document.createElement('h3'); h.textContent = s.title;
+    var p = document.createElement('p'); p.className = 'hint'; p.textContent = s.hint;
+    var body = document.createElement('div');
+    card.appendChild(h); card.appendChild(p); card.appendChild(body);
+    host.appendChild(card);
+    var b = s.auto ? bounds(s.series, s.step) : {};
+    drawChart(body, { labels: labels, type: s.type, series: s.series, dec: s.dec, unit: s.unit,
+      yMin: s.yMin != null ? s.yMin : b.yMin, yMax: s.yMax != null ? s.yMax : b.yMax });
+  });
+}
+
+function renderGaps(ws) {
+  var list = $('gaps');
+  list.innerHTML = '';
+  var rows = [];
+  ws.forEach(function (w) {
+    if (w.ignored) return;
+    var notes = [];
+    if (w.boxPlaceholder) notes.push('box count not entered');
+    else if (!isNum(w.box) && w.hasData) notes.push('box count blank');
+    if (!w.hasData && w.ended) notes.push('no headcount or hours entered');
+    if (w.hasData && w.ended && !isNum(w.mpbWorked)) notes.push('worked MPB not entered');
+    if (w.hasData && w.ended && !isNum(w.prodErr)) notes.push('error rates not loaded');
+    if (notes.length) rows.push(w.label + ': ' + notes.join('; '));
+  });
+  (rows.length ? rows : ['No gaps in this range.']).forEach(function (t) {
+    var li = document.createElement('li');
+    li.textContent = t;
+    list.appendChild(li);
+  });
+}
+
+function renderTable(ws) {
+  var t = $('detail');
+  t.innerHTML = '';
+  var cols = [
+    ['Week', function (w) { return 'W' + pad2(w.week) + (w.ended ? '' : ' (open)'); }],
+    ['Starts', function (w) { return w.start; }],
+    ['Boxes', function (w) { return cell(w.box, 0); }],
+    ['HC actual', function (w) { return cell(w.hcActual, 0); }],
+    ['HC plan', function (w) { return cell(w.hcPlan, 0); }],
+    ['Fill %', function (w) { return cell(w.fillActual, 1); }],
+    ['Hours', function (w) { return cell(w.hoursTotal, 0); }],
+    ['Prod hrs', function (w) { return cell(w.hoursProd, 0); }],
+    ['Support hrs', function (w) { return cell(w.hoursSupport, 0); }],
+    ['MPB', function (w) { return cell(w.mpbWorked, 2); }],
+    ['MPB target', function (w) { return cell(w.mpbWorkedTarget, 2); }],
+    ['Prod error %', function (w) { return cell(w.prodErr, 2); }],
+    ['Kitting error %', function (w) { return cell(w.kitErr, 2); }],
+    ['ASL error %', function (w) { return cell(w.aslErr, 2); }]
+  ];
+  var thead = document.createElement('thead');
+  var hr = document.createElement('tr');
+  cols.forEach(function (c) { var th = document.createElement('th'); th.textContent = c[0]; hr.appendChild(th); });
+  thead.appendChild(hr);
+  var tbody = document.createElement('tbody');
+  ws.forEach(function (w) {
+    var tr = document.createElement('tr');
+    cols.forEach(function (c) { var td = document.createElement('td'); td.textContent = c[1](w); tr.appendChild(td); });
+    tbody.appendChild(tr);
+  });
+  t.appendChild(thead);
+  t.appendChild(tbody);
+}
+
+$('year').addEventListener('change', onYearChange);
+$('from').addEventListener('change', onRangeChange);
+$('to').addEventListener('change', onRangeChange);
+$('last13').addEventListener('click', onLast13);
+$('refresh').addEventListener('click', load);
+load();
+</script>
+
+</body>
+</html>
