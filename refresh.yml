@@ -1,0 +1,64 @@
+name: Refresh dashboard data
+
+on:
+  schedule:
+    - cron: "0 9 * * *"    # 10:00 in Dublin during summer time (UTC+1)
+    - cron: "0 10 * * *"   # 10:00 in Dublin during winter time (UTC+0)
+  workflow_dispatch:       # "Run workflow" button in the Actions tab
+
+permissions:
+  contents: write          # needed to commit data.json
+
+# Only one refresh runs at a time. A second run waits instead of colliding with the first.
+concurrency:
+  group: refresh-dashboard
+  cancel-in-progress: false
+
+jobs:
+  refresh:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Check the time in Dublin
+        id: check
+        run: |
+          if [ "${{ github.event_name }}" = "schedule" ]; then
+            HOUR=$(TZ=Europe/Dublin date +%H)
+            if [ "$HOUR" = "10" ]; then
+              echo "run=true" >> "$GITHUB_OUTPUT"
+            else
+              echo "run=false" >> "$GITHUB_OUTPUT"
+            fi
+          else
+            echo "run=true" >> "$GITHUB_OUTPUT"
+          fi
+
+      - uses: actions/checkout@v4
+        if: steps.check.outputs.run == 'true'
+        with:
+          fetch-depth: 0       # full history, so the latest changes can be merged before saving
+
+      - uses: actions/setup-node@v4
+        if: steps.check.outputs.run == 'true'
+        with:
+          node-version: "20"
+
+      - name: Build data.json from the tracker feed
+        if: steps.check.outputs.run == 'true'
+        env:
+          FEED_CSV_URL: ${{ vars.FEED_CSV_URL }}
+        run: node build-data.js
+
+      - name: Commit the new data
+        if: steps.check.outputs.run == 'true'
+        run: |
+          git config user.name "dashboard-refresh"
+          git config user.email "dashboard-refresh@users.noreply.github.com"
+          git add data.json
+          if git diff --cached --quiet; then
+            echo "No change in data."
+          else
+            git commit -m "Refresh dashboard data"
+            # Bring in any changes pushed to main while this run was going, then save.
+            git pull --rebase -X theirs origin main
+            git push
+          fi
