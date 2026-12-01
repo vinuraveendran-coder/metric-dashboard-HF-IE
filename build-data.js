@@ -10,14 +10,43 @@ const OUT = process.env.OUT_FILE || "data.json";
 const TZ = "Europe/Dublin";
 const IGNORE_WEEKS = ["2026-W02"];                     // confirmed as having no data; not flagged
 
-// Column order of the "Dashboard feed" tab, columns A to S (index 0 = label)
+// Column order of the "Dashboard feed" tab, columns A to AS (index 0 = label).
+// Each entry is [field name used by the page, column index, header text expected in row 1].
 const FIELDS = [
-  ["box", 1], ["hcActual", 2], ["hcPlan", 3], ["fillActual", 4],
-  ["hoursTotal", 5], ["hoursProd", 6], ["hoursSupport", 7],
-  ["mpbWorked", 8], ["mpbWorkedTarget", 9], ["mpbProd", 10], ["mpbProdTarget", 11],
-  ["mpbSupport", 12], ["mpbSupportTarget", 13],
-  ["prodErr", 14], ["prodErrTarget", 15], ["ppErr", 16], ["kitErr", 17], ["aslErr", 18]
+  ["box", 1, "Box count"], ["hcActual", 2, "HC actual"], ["hcPlan", 3, "HC planned"], ["fillActual", 4, "Fill rate"],
+  ["hoursTotal", 5, "Worked hours"], ["hoursProd", 6, "Production hours"], ["hoursSupport", 7, "Support hours"],
+  ["mpbWorked", 8, "Worked MPB"], ["mpbWorkedTarget", 9, "Target worked MPB"],
+  ["mpbProd", 10, "Production MPB"], ["mpbProdTarget", 11, "Target production MPB"],
+  ["mpbSupport", 12, "Support MPB"], ["mpbSupportTarget", 13, "Target support MPB"],
+  ["prodErr", 14, "Production error rate"], ["prodErrTarget", 15, "Target production error rate"],
+  ["ppErr", 16, "P&P error rate"], ["kitErr", 17, "Kitting error rate"], ["aslErr", 18, "ASL error rate"],
+  ["overprod", 19, "Overproduction"], ["asmThru", 20, "Assembly throughput (units/hr)"],
+  ["kitThru", 21, "Kitting throughput (units/hr)"], ["trolleyThru", 22, "Trolley kitting throughput (units/hr)"],
+  ["absAll", 23, "Absence rate % (all staff)"], ["absKaizen", 24, "Absence rate % Kaizen"],
+  ["absDF", 25, "Absence rate % DF"], ["absAMC", 26, "Absence rate % AMC"],
+  ["resign", 27, "Resignations"], ["hires", 28, "New hires"],
+  ["invGro", 29, "Inventory accuracy GRO %"], ["invPck", 30, "Inventory accuracy PCK %"], ["audit", 31, "Audit coverage %"],
+  ["emptyRack", 32, "Empty racking locations"], ["emptyFreezer", 33, "Empty freezer case locations"],
+  ["locCounted", 34, "Locations counted %"], ["emergTransfers", 35, "Emergency transfers"],
+  ["lateDeliveries", 36, "Late deliveries"], ["swaps", 37, "Swaps"], ["ltis", 38, "LTIs"],
+  ["complaints", 39, "Serious complaints"], ["expired", 40, "Expired units shipped"], ["coldChain", 41, "Cold chain errors"],
+  ["unmappedErr", 42, "Unmapped error rate %"],
+  ["asmThruTarget", 43, "Assembly throughput target (units/hr)"], ["kitThruTarget", 44, "Kitting throughput target (units/hr)"]
 ];
+
+// Past weeks show 0 where these are blank (one-time WBR figures and overproduction). Other blanks stay "No data".
+const ZERO_IF_BLANK = ["overprod", "absAll", "absKaizen", "absDF", "absAMC", "resign", "hires", "invGro", "invPck", "audit", "emptyRack", "emptyFreezer", "locCounted", "emergTransfers", "lateDeliveries", "swaps", "ltis", "complaints", "expired", "coldChain", "unmappedErr"];
+const PLAN_FIELD = /Target$|^hcPlan$/;
+
+// Stops the build when the feed header does not have the expected names in the expected columns.
+function checkHeader(header) {
+  const bad = [];
+  FIELDS.forEach(function (f) {
+    const got = String(header[f[1]] || "").trim();
+    if (got !== f[2]) bad.push("column " + (f[1] + 1) + " expected \"" + f[2] + "\" but found \"" + got + "\"");
+  });
+  if (bad.length) throw new Error("The feed header does not match: " + bad.slice(0, 6).join("; ") + (bad.length > 6 ? " and " + (bad.length - 6) + " more" : ""));
+}
 
 // Minimal CSV parser that handles quoted fields such as "15,000"
 function parseCsv(text) {
@@ -72,11 +101,22 @@ function weekRecord(row, year, now) {
   };
   FIELDS.forEach(function (f) { rec[f[0]] = num(row[f[1]]); });
   rec.hasData = (rec.hcActual > 0) || (rec.hoursProd > 0);   // zero-only placeholder rows are not data
+  rec.hasBox = rec.box > 0;                                  // the page opens on the latest week with a box count
+  rec.hasAny = FIELDS.some(function (f) { return rec[f[0]] !== null; });
+  // A week is finished once its box count is in (so W49 counts as past, like the rest) or its end date has passed.
+  rec.ended = rec.ended || rec.hasBox;
+  FIELDS.forEach(function (f) {
+    if (PLAN_FIELD.test(f[0])) return;                                                          // plan and target columns stay as they are
+    if (rec.ended && rec[f[0]] === null && ZERO_IF_BLANK.indexOf(f[0]) !== -1) rec[f[0]] = 0;   // past week, nothing entered: 0
+    if (!rec.ended && rec[f[0]] === 0) rec[f[0]] = null;                                        // future week: a zero is a placeholder, so it shows as no data
+  });
   return rec;
 }
 
 function build(text) {
-  const rows = parseCsv(text).slice(1);                      // first row is the header
+  const all = parseCsv(text);
+  checkHeader(all[0] || []);
+  const rows = all.slice(1);                                 // first row is the header
   const now = new Date();
   const years = {};
   rows.forEach(function (row) {
@@ -84,10 +124,11 @@ function build(text) {
     const m = label.match(/^(\d{4})-W(\d{2})$/);
     if (!m) return;
     const year = m[1];
-    if (!years[year]) years[year] = { latestWeek: 0, weeks: [] };
+    if (!years[year]) years[year] = { latestWeek: 0, latestBoxWeek: 0, weeks: [] };
     const rec = weekRecord(row, Number(year), now);
     years[year].weeks.push(rec);
     if (rec.hasData && rec.week > years[year].latestWeek) years[year].latestWeek = rec.week;
+    if (rec.hasBox && rec.week > years[year].latestBoxWeek) years[year].latestBoxWeek = rec.week;
   });
   return {
     generatedAt: now.toLocaleString("en-GB", {
