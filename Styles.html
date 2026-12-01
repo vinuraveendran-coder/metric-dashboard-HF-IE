@@ -1,0 +1,82 @@
+<style>
+/* Backgrounds follow the agreed HelloFresh look (taken from the reference presentation):
+   white page, green title band (#44A815 with deep green text #103402), cream panels, brand colours in charts.
+   The agreed look is light, so this page does not switch to a dark theme. */
+:root {
+  --bg: #ffffff; --card: #f8f5ec; --ink: #030303; --ink2: #3d3d3d; --muted: #5b5b5b;
+  --line: #e6e0cf; --field-line: #d9d2bf; --grid: #e6e0cf; --target: #8a8a8a;
+  --c1: #00426a; --c2: #44a815; --c3: #660a00; --c4: #d99a00; --c5: #3d8bd4; --c6: #103402; --c7: #8e5b8a; --c8: #c9472f;
+  --bad: #660a00; --good: #2f7a0e; --notice-bg: #fff4cc; --notice-ink: #6b4e00;
+  --hero: #44a815; --hero-ink: #103402; --cream: #f8f5ec;
+  --font-sans: ui-sans-serif, system-ui, -apple-system, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif;
+  --font-serif: "Iowan Old Style", "Palatino Linotype", Palatino, "Times New Roman", ui-serif, Georgia, serif;
+  --radius: 16px;
+  color-scheme: light;
+}
+* { box-sizing: border-box; }
+body { margin: 0; background: var(--bg); color: var(--ink); font: 14px/1.5 var(--font-sans); -webkit-font-smoothing: antialiased; }
+.wrap { max-width: 1280px; margin: 0 auto; padding: 16px 16px 40px; }
+
+/* Green title band with the decorative circles from the reference slides */
+.hero { position: relative; overflow: hidden; background: var(--hero); color: var(--hero-ink); border-radius: 20px; padding: 28px 24px; }
+.dots { position: absolute; inset: 0; overflow: hidden; pointer-events: none; }
+.dots span { position: absolute; border-radius: 50%; }
+.d1 { width: 200px; height: 200px; right: -60px; top: -80px; background: #00426a; }
+.d2 { width: 48px; height: 48px; right: 40%; bottom: 18px; background: #f9cb4d; }
+.d3 { width: 90px; height: 90px; right: 18px; bottom: -36px; background: #b2d3ff; }
+.hero > :not(.dots) { position: relative; }
+.eyebrow { margin: 0; font-size: 12px; font-weight: 700; letter-spacing: .08em; text-transform: uppercase; }
+.hero h1 { font: 400 clamp(1.75rem, 5vw, 2.5rem)/1.1 var(--font-serif); margin: 8px 0 12px; letter-spacing: -0.01em; }
+.takeaway { font-size: 16px; font-weight: 600; line-height: 1.5; margin: 0; max-width: 60ch; }
+.hero .sub { color: var(--hero-ink); margin: 6px 0 16px; }
+.hero button { font: inherit; font-size: 14px; font-weight: 700; color: var(--hero-ink); background: var(--cream); border: 0; border-radius: 999px; padding: 8px 18px; min-height: 36px; cursor: pointer; }
+
+h2 { font-size: 15px; font-weight: 700; margin: 0; }
+h3 { font-size: 14px; font-weight: 700; margin: 0; }
+.sub, .hint, .foot { color: var(--muted); font-size: 12px; margin: 4px 0 0; }
+label { display: flex; flex-direction: column; gap: 4px; font-size: 12px; color: var(--muted); }
+select { font: inherit; font-size: 14px; color: var(--ink); background: #ffffff; border: 1px solid var(--field-line); border-radius: 10px; padding: 7px 10px; min-height: 36px; }
+select:hover { border-color: var(--muted); }
+.notice { background: var(--notice-bg); color: var(--notice-ink); border-radius: 12px; padding: 10px 12px; margin: 12px 0; font-size: 13px; }
+
+/* Metric cards: one per metric, each with its own year and weeks */
+.metrics { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 340px), 1fr)); gap: 12px; margin: 16px 0 12px; }
+.card { background: var(--card); border-radius: var(--radius); padding: 16px; min-width: 0; margin-bottom: 12px; }
+.metric { display: flex; flex-direction: column; gap: 10px; margin-bottom: 0; }
+.metric .hint { margin: 0; }
+.mtitle { font-size: 15px; font-weight: 700; margin: 0; }
+.mwindow { margin: 4px 0 0; font-size: 12px; color: var(--muted); }
+.metric .value { font: 400 30px/1.15 var(--font-serif); margin: 0; font-variant-numeric: lining-nums tabular-nums; }
+.change { margin: 0; font-size: 13px; color: var(--ink2); }
+.change.good { color: var(--good); font-weight: 700; }
+.change.bad { color: var(--bad); font-weight: 700; }
+.metric .sub { margin: 0; }
+.mrange { display: flex; flex-wrap: wrap; gap: 8px; align-items: flex-end; }
+.mrange select { font-size: 13px; padding: 4px 8px; min-height: 30px; }
+.mchart { min-height: 120px; }
+.mgaps { margin: 0; font-size: 12px; color: var(--muted); }
+.cardhead { display: flex; flex-wrap: wrap; justify-content: space-between; align-items: flex-end; gap: 12px; margin-bottom: 8px; }
+
+/* Charts */
+.chart { display: block; width: 100%; height: auto; }
+.chart text { fill: var(--ink2); font-size: 12px; }
+.chart .grid { stroke: var(--grid); stroke-width: 1; }
+.chart .line { fill: none; stroke-width: 2; stroke-linejoin: round; }
+.legend { display: flex; flex-wrap: wrap; gap: 4px 14px; font-size: 12px; color: var(--muted); margin-top: 8px; }
+.legend i { display: inline-block; width: 11px; height: 11px; border-radius: 3px; margin-right: 6px; vertical-align: -1px; }
+.legend i.ln { height: 0; width: 16px; border-top: 3px solid; border-radius: 0; vertical-align: 3px; }
+.legend i.dash { border-top-style: dashed; }
+.empty { color: var(--muted); font-size: 13px; padding: 40px 0; text-align: center; }
+
+/* Weekly detail table */
+.table-wrap { overflow-x: auto; margin-top: 8px; }
+table { border-collapse: collapse; width: 100%; font-size: 12px; font-variant-numeric: tabular-nums; }
+th, td { padding: 7px 8px; border-bottom: 1px solid var(--line); text-align: right; white-space: nowrap; }
+th:nth-child(-n+2), td:nth-child(-n+2) { text-align: left; }
+thead th { position: sticky; top: 0; background: var(--card); color: var(--muted); font-weight: 700; }
+
+@media (max-width: 560px) {
+  .hero { padding: 22px 18px; }
+  .metric .value { font-size: 26px; }
+}
+</style>

@@ -1,0 +1,40 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Plan vs executed</title>
+  <?!= include('Styles'); ?>
+</head>
+<body>
+  <div class="wrap">
+    <header class="hero">
+      <div class="dots" aria-hidden="true"><span class="d1"></span><span class="d2"></span><span class="d3"></span></div>
+      <p class="eyebrow">Metric tracker</p>
+      <h1>Plan vs executed</h1>
+      <p class="takeaway" id="takeaway"></p>
+      <p class="sub" id="updated">Loading the tracker…</p>
+      <button id="refresh" type="button">Refresh</button>
+    </header>
+
+    <div id="notice" class="notice" hidden></div>
+
+    <section class="metrics" id="metrics" aria-label="Metrics"></section>
+
+    <section class="card">
+      <div class="cardhead">
+        <div>
+          <h2>Weekly detail</h2>
+          <p class="hint">Every number is read from the tracker, so it matches the sheet. Choose the year and weeks for this table.</p>
+        </div>
+        <div class="mrange" id="tableControls"></div>
+      </div>
+      <div class="table-wrap"><table id="detail"></table></div>
+    </section>
+
+    <p class="foot">Each card has its own year and weeks, so every metric can show its own period. Box-weighted figures weight each week by its box count.</p>
+  </div>
+  <?!= include('Charts'); ?>
+  <?!= include('App'); ?>
+</body>
+</html>
