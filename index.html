@@ -5,54 +5,64 @@
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <title>Metric tracker</title>
   <style>
+/* Look matches the Dashboard style of the agreed reference: warm-neutral page, white panels with a hairline border,
+   serif headline figures, sans-serif text, and the same categorical chart colours. Follows the reader's theme. */
 :root {
-  --bg: #f5f6f8; --card: #ffffff; --ink: #141a26; --muted: #5b6474; --line: #e3e6ec; --grid: #edf0f4;
-  --target: #7b8494; --c1: #2563eb; --c2: #ea580c; --c3: #15803d; --c4: #7c3aed; --c5: #dc2626;
-  --bad: #b91c1c; --good: #15803d; --notice-bg: #fff6e5; --notice-ink: #7a4b00;
+  --bg: #f9f9f9; --card: #ffffff; --ink: rgba(0, 0, 0, 0.9); --ink2: rgba(0, 0, 0, 0.6); --muted: rgba(0, 0, 0, 0.47);
+  --line: rgba(0, 0, 0, 0.08); --grid: rgba(0, 0, 0, 0.08); --target: #878787;
+  --c1: #257de0; --c2: #f47230; --c3: #00b894; --c4: #f2a600; --c5: #ee7fac; --c6: #008a17; --c7: #6a4ce2; --c8: #ec4647;
+  --bad: #a42528; --good: #006c10; --notice-bg: rgba(242, 166, 0, 0.14); --notice-ink: #895902;
+  --font-sans: ui-sans-serif, system-ui, -apple-system, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif;
+  --font-serif: "Iowan Old Style", "Palatino Linotype", Palatino, "Times New Roman", ui-serif, Georgia, serif;
+  --radius: 8px;
   color-scheme: light;
 }
 @media (prefers-color-scheme: dark) {
   :root:not([data-theme="light"]) {
-    --bg: #0d1220; --card: #161d2e; --ink: #e7ebf3; --muted: #9aa4b6; --line: #27314a; --grid: #1f283d;
-    --target: #8c96a8; --c1: #60a5fa; --c2: #fb923c; --c3: #4ade80; --c4: #c084fc; --c5: #f87171;
-    --bad: #f87171; --good: #4ade80; --notice-bg: #3a2a0d; --notice-ink: #fcd34d;
+    --bg: #0b0b0b; --card: #1f1f1f; --ink: rgba(255, 255, 255, 0.93); --ink2: rgba(255, 255, 255, 0.57); --muted: rgba(255, 255, 255, 0.4);
+    --line: rgba(255, 255, 255, 0.06); --grid: rgba(255, 255, 255, 0.08); --target: #959595;
+    --c1: #338ced; --c2: #e76624; --c3: #00a888; --c4: #d28e05; --c5: #e24d8b; --c6: #0aac23; --c7: #9887ef; --c8: #eb6263;
+    --bad: #fa8080; --good: #53c556; --notice-bg: rgba(242, 166, 0, 0.16); --notice-ink: #e49c06;
     color-scheme: dark;
   }
 }
 :root[data-theme="dark"] {
-  --bg: #0d1220; --card: #161d2e; --ink: #e7ebf3; --muted: #9aa4b6; --line: #27314a; --grid: #1f283d;
-  --target: #8c96a8; --c1: #60a5fa; --c2: #fb923c; --c3: #4ade80; --c4: #c084fc; --c5: #f87171;
-  --bad: #f87171; --good: #4ade80; --notice-bg: #3a2a0d; --notice-ink: #fcd34d;
+  --bg: #0b0b0b; --card: #1f1f1f; --ink: rgba(255, 255, 255, 0.93); --ink2: rgba(255, 255, 255, 0.57); --muted: rgba(255, 255, 255, 0.4);
+  --line: rgba(255, 255, 255, 0.06); --grid: rgba(255, 255, 255, 0.08); --target: #959595;
+  --c1: #338ced; --c2: #e76624; --c3: #00a888; --c4: #d28e05; --c5: #e24d8b; --c6: #0aac23; --c7: #9887ef; --c8: #eb6263;
+  --bad: #fa8080; --good: #53c556; --notice-bg: rgba(242, 166, 0, 0.16); --notice-ink: #e49c06;
   color-scheme: dark;
 }
 * { box-sizing: border-box; }
-body { margin: 0; background: var(--bg); color: var(--ink); font: 14px/1.45 system-ui, -apple-system, "Segoe UI", Roboto, Arial, sans-serif; }
-.wrap { max-width: 1280px; margin: 0 auto; padding: 16px 16px 40px; }
+body { margin: 0; background: var(--bg); color: var(--ink); font: 14px/1.5 var(--font-sans); -webkit-font-smoothing: antialiased; }
+.wrap { max-width: 1280px; margin: 0 auto; padding: 20px 16px 40px; }
 .top { display: flex; justify-content: space-between; align-items: flex-start; gap: 12px; flex-wrap: wrap; }
-h1 { font-size: 20px; margin: 0; font-weight: 650; }
-h2 { font-size: 15px; margin: 0; font-weight: 650; }
-h3 { font-size: 14px; margin: 0; font-weight: 600; }
-.sub, .hint, .foot { color: var(--muted); font-size: 12px; margin: 3px 0 0; }
-.filters { display: flex; flex-wrap: wrap; gap: 10px; align-items: flex-end; margin: 14px 0; }
+h1 { font: 400 22px/1.25 var(--font-serif); margin: 0; letter-spacing: -0.01em; }
+h2 { font-size: 15px; font-weight: 500; margin: 0; }
+h3 { font-size: 14px; font-weight: 500; margin: 0; }
+.takeaway { font-size: 15px; line-height: 1.5; margin: 8px 0 0; max-width: 72ch; }
+.sub, .hint, .foot { color: var(--muted); font-size: 12px; margin: 4px 0 0; }
+.filters { display: flex; flex-wrap: wrap; gap: 10px; align-items: flex-end; margin: 16px 0; }
 label { display: flex; flex-direction: column; gap: 4px; font-size: 12px; color: var(--muted); }
-select, button { font: inherit; font-size: 14px; color: var(--ink); background: var(--card); border: 1px solid var(--line); border-radius: 8px; padding: 7px 10px; min-height: 36px; }
+select, button { font: inherit; font-size: 14px; color: var(--ink); background: var(--card); border: 1px solid var(--line); border-radius: var(--radius); padding: 7px 10px; min-height: 36px; }
 button { cursor: pointer; }
 select:hover, button:hover { border-color: var(--muted); }
-.notice { background: var(--notice-bg); color: var(--notice-ink); border-radius: 10px; padding: 10px 12px; margin-bottom: 12px; font-size: 13px; }
-.kpis { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 170px), 1fr)); gap: 10px; margin-bottom: 12px; }
-.kpi { background: var(--card); border: 1px solid var(--line); border-radius: 12px; padding: 12px 14px; min-width: 0; }
+.notice { background: var(--notice-bg); color: var(--notice-ink); border-radius: var(--radius); padding: 10px 12px; margin-bottom: 12px; font-size: 13px; }
+.kpis { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 170px), 1fr)); gap: 12px; margin-bottom: 12px; }
+.kpi { background: var(--card); border: 1px solid var(--line); border-radius: var(--radius); padding: 14px 16px; min-width: 0; }
 .kpi .label { font-size: 12px; color: var(--muted); }
-.kpi .value { font-size: 24px; font-weight: 650; margin: 2px 0; font-variant-numeric: tabular-nums; }
-.kpi .bad { color: var(--bad); }
-.kpi .good { color: var(--good); }
+.kpi .value { font: 400 30px/1.15 var(--font-serif); margin: 6px 0 2px; font-variant-numeric: lining-nums tabular-nums; }
+.kpi .sub { margin-top: 2px; }
+.kpi .sub.bad { color: var(--bad); }
+.kpi .sub.good { color: var(--good); }
 .charts { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 320px), 1fr)); gap: 12px; margin-bottom: 12px; }
-.card { background: var(--card); border: 1px solid var(--line); border-radius: 12px; padding: 14px; min-width: 0; margin-bottom: 12px; }
+.card { background: var(--card); border: 1px solid var(--line); border-radius: var(--radius); padding: 16px; min-width: 0; margin-bottom: 12px; }
 .charts .card { margin-bottom: 0; }
 .chart { display: block; width: 100%; height: auto; }
-.chart text { fill: var(--muted); font-size: 11px; }
+.chart text { fill: var(--ink2); font-size: 12px; }
 .chart .grid { stroke: var(--grid); stroke-width: 1; }
 .chart .line { fill: none; stroke-width: 2; stroke-linejoin: round; }
-.legend { display: flex; flex-wrap: wrap; gap: 4px 14px; font-size: 12px; color: var(--muted); margin-top: 6px; }
+.legend { display: flex; flex-wrap: wrap; gap: 4px 14px; font-size: 12px; color: var(--muted); margin-top: 8px; }
 .legend i { display: inline-block; width: 11px; height: 11px; border-radius: 3px; margin-right: 6px; vertical-align: -1px; }
 .legend i.ln { height: 0; width: 16px; border-top: 3px solid; border-radius: 0; vertical-align: 3px; }
 .legend i.dash { border-top-style: dashed; }
@@ -61,12 +71,12 @@ select:hover, button:hover { border-color: var(--muted); }
 .gaps li { margin: 3px 0; }
 .table-wrap { overflow-x: auto; margin-top: 8px; }
 table { border-collapse: collapse; width: 100%; font-size: 12px; font-variant-numeric: tabular-nums; }
-th, td { padding: 6px 8px; border-bottom: 1px solid var(--line); text-align: right; white-space: nowrap; }
+th, td { padding: 7px 8px; border-bottom: 1px solid var(--line); text-align: right; white-space: nowrap; }
 th:nth-child(-n+2), td:nth-child(-n+2) { text-align: left; }
-thead th { position: sticky; top: 0; background: var(--card); color: var(--muted); font-weight: 600; }
+thead th { position: sticky; top: 0; background: var(--card); color: var(--muted); font-weight: 500; }
 @media (max-width: 560px) {
   .top { flex-direction: column; }
-  .kpi .value { font-size: 20px; }
+  .kpi .value { font-size: 26px; }
 }
 </style>
 
@@ -76,6 +86,7 @@ thead th { position: sticky; top: 0; background: var(--card); color: var(--muted
     <header class="top">
       <div>
         <h1>Plan vs executed</h1>
+        <p class="takeaway" id="takeaway"></p>
         <p class="sub" id="updated">Loading the tracker…</p>
       </div>
       <button id="refresh" type="button">Refresh</button>
@@ -331,7 +342,10 @@ function hideNotice() { $('notice').hidden = true; }
 
 function load() {
   $('updated').textContent = 'Loading the tracker…';
-  fetch('data.json', { cache: 'no-store' }).then(function (r) { if (!r.ok) throw new Error('HTTP ' + r.status); return r.json(); }).then(onData).catch(onError);
+  fetch('data.json', { cache: 'no-store' })
+    .then(function (r) { if (!r.ok) throw new Error('HTTP ' + r.status); return r.json(); })
+    .then(onData)
+    .catch(onError);
 }
 function onError(err) {
   $('updated').textContent = 'Could not load the tracker';
@@ -423,6 +437,24 @@ function render() {
   renderTable(ws);
 }
 
+/** One sentence under the title that says what the numbers say now. */
+function setTakeaway(ws, mpb, hcAct, hcPlan) {
+  var el = $('takeaway');
+  if (!el) return;
+  if (!ws.length) { el.textContent = ''; return; }
+  var range = 'W' + pad2(ws[0].week) + ' to W' + pad2(ws[ws.length - 1].week);
+  var parts = [];
+  if (isNum(mpb.a) && isNum(mpb.b)) {
+    parts.push('worked MPB ' + fmtDec(mpb.a, 2) + ' vs a ' + fmtDec(mpb.b, 2) + ' target (' + (mpb.a > mpb.b ? 'above target' : 'within target') + ')');
+  }
+  if (isNum(hcAct) && isNum(hcPlan) && hcPlan) {
+    parts.push('average head count ' + fmtDec(hcAct, 0) + ' (' + signText(100 * (hcAct / hcPlan - 1), 1) + '% vs plan)');
+  }
+  el.textContent = parts.length
+    ? range + ': ' + parts.join('; ') + '.'
+    : range + ': no executed figures in this range yet.';
+}
+
 function renderKpis(ws) {
   var host = $('kpis');
   host.innerHTML = '';
@@ -437,6 +469,7 @@ function renderKpis(ws) {
   var hours = sum(ws.map(function (w) { return w.hoursTotal; }));
   var prodHours = sum(ws.map(function (w) { return w.hoursProd; }));
   var hcDiff = isNum(hcAct) && isNum(hcPlan) && hcPlan ? signText(100 * (hcAct / hcPlan - 1), 1) + '% vs plan' : '';
+  setTakeaway(ws, mpb, hcAct, hcPlan);
 
   var tiles = [
     { label: 'Boxes', value: fmtDec(boxes, 0), sub: boxWeeks ? fmtDec(boxes / boxWeeks, 0) + ' a week over ' + boxWeeks + ' weeks' : 'no counts in range' },
@@ -450,8 +483,8 @@ function renderKpis(ws) {
     var card = document.createElement('div');
     card.className = 'kpi';
     var l = document.createElement('div'); l.className = 'label'; l.textContent = t.label;
-    var v = document.createElement('div'); v.className = 'value ' + (t.cls || ''); v.textContent = t.value;
-    var s = document.createElement('div'); s.className = 'sub'; s.textContent = t.sub || '';
+    var v = document.createElement('div'); v.className = 'value'; v.textContent = t.value;
+    var s = document.createElement('div'); s.className = 'sub ' + (t.cls || ''); s.textContent = t.sub || '';
     card.appendChild(l); card.appendChild(v); card.appendChild(s);
     host.appendChild(card);
   });
