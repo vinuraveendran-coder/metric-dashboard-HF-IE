@@ -79,11 +79,12 @@ function num(v) {
   return Number(s);
 }
 
-// Monday of ISO week `week` of `year`, at midnight UTC
+// Thursday that opens ISO week `week` of `year`, at midnight UTC: the Thursday four days before that week's ISO Monday.
+// Weeks run Thursday to Wednesday, so W49 2026 is 26 Nov to 2 Dec and W50 starts 3 Dec.
 function weekStart(year, week) {
   const jan4 = new Date(Date.UTC(year, 0, 4));
   const offset = (jan4.getUTCDay() + 6) % 7;
-  return new Date(Date.UTC(year, 0, 4 - offset + (week - 1) * 7));
+  return new Date(Date.UTC(year, 0, 4 - offset + (week - 1) * 7 - 4));
 }
 
 function weekRecord(row, year, now) {
@@ -113,6 +114,28 @@ function weekRecord(row, year, now) {
   return rec;
 }
 
+// Overproduction is reported one week behind: the figure for a week is the one for the week before it,
+// so W49 shows W48. Week 1 takes the last week in the feed for the year before.
+function shiftOverprod(years) {
+  const byKey = {}, lastWeek = {};
+  Object.keys(years).forEach(function (y) {
+    years[y].weeks.forEach(function (r) {
+      byKey[y + "-" + r.week] = r;
+      if (!(lastWeek[y] >= r.week)) lastWeek[y] = r.week;
+    });
+  });
+  const shown = [];
+  Object.keys(years).forEach(function (y) {
+    years[y].weeks.forEach(function (r) {
+      let py = y, pw = r.week - 1;
+      if (pw < 1) { py = String(Number(y) - 1); pw = lastWeek[py] || 0; }
+      const src = byKey[py + "-" + pw];
+      shown.push({ rec: r, value: src ? src.overprod : null });
+    });
+  });
+  shown.forEach(function (s) { s.rec.overprod = s.value; });
+}
+
 function build(text) {
   const all = parseCsv(text);
   checkHeader(all[0] || []);
@@ -130,6 +153,8 @@ function build(text) {
     if (rec.hasData && rec.week > years[year].latestWeek) years[year].latestWeek = rec.week;
     if (rec.hasBox && rec.week > years[year].latestBoxWeek) years[year].latestBoxWeek = rec.week;
   });
+  Object.keys(years).forEach(function (y) { years[y].weeks.sort(function (a, b) { return a.week - b.week; }); });
+  shiftOverprod(years);
   return {
     generatedAt: now.toLocaleString("en-GB", {
       timeZone: TZ, day: "2-digit", month: "short", year: "numeric", hour: "2-digit", minute: "2-digit"

@@ -57,8 +57,13 @@ select:hover { border-color: var(--muted); }
 .secnav-links a.is-active { background: var(--green); border-color: var(--green); color: var(--ink); }
 
 /* Sections: template look, each with its own background style */
-.sec { position: sticky; top: 84px; min-height: calc(100vh - 124px); display: flex; flex-direction: column; margin: 0 0 18px; border-radius: var(--radius); overflow: hidden; background: var(--band); color: var(--band-ink); transform-origin: 50% 0; transition: opacity .9s cubic-bezier(.2, .7, .2, 1), transform .9s cubic-bezier(.2, .7, .2, 1); }
+.sec { position: relative; scroll-snap-align: start; min-height: calc(100vh - 124px); display: flex; flex-direction: column; margin: 0 0 18px; border-radius: var(--radius); overflow: hidden; background: var(--band); color: var(--band-ink); transform-origin: 50% 0; transition: opacity .9s cubic-bezier(.2, .7, .2, 1), transform .9s cubic-bezier(.2, .7, .2, 1); }
 .sec::after { content: ""; position: absolute; inset: 0; background: var(--page); opacity: var(--dim, 0); pointer-events: none; }
+.sec:last-child { margin-bottom: 18px; }
+/* Each deck is a stop: the page rests with the whole deck on screen, then the next deck scrolls up. */
+html { scroll-snap-type: y proximity; scroll-padding-top: 92px; scroll-padding-bottom: 16px; }
+/* A deck taller than the screen has a second stop at its bottom, so its last charts and their axis numbers show in full. */
+.sec.tall .sec-body { scroll-snap-align: end; }
 .sec-photo { position: relative; flex: 0 0 clamp(150px, 20vw, 230px); overflow: hidden; --py: 0px; }
 .sec-photo::before { content: ""; position: absolute; left: 0; right: 0; top: -14%; bottom: -14%; background: var(--photo) center / cover no-repeat; translate: 0 var(--py); scale: 1; transition: scale 1.6s cubic-bezier(.16, .7, .2, 1); }
 .sec-body { flex: 1 1 auto; min-height: 0; display: flex; flex-direction: column; padding: 22px 24px 28px; }
@@ -66,7 +71,7 @@ select:hover { border-color: var(--muted); }
 .sec-no { font-size: 13px; font-weight: 800; letter-spacing: .14em; color: var(--band-ink); }
 .sec-title { margin-top: 4px; font-size: clamp(28px, 3.6vw, 40px); font-weight: 900; line-height: 1.05; letter-spacing: -.02em; color: var(--band-ink); }
 .sec-tiles { margin-top: 18px; display: flex; flex-direction: column; gap: 14px; }
-.tile-row { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 14px; }
+.tile-row { display: grid; grid-template-columns: repeat(var(--cols, 3), minmax(0, 1fr)); gap: 14px; }
 .tile { background: var(--card); color: var(--ink); border-radius: 16px; padding: 14px 16px 12px; min-width: 0; display: flex; flex-direction: column; gap: 4px; }
 .tile h3 { margin: 0; font-size: 14px; font-weight: 800; color: var(--ink); }
 .tile .tval { margin: 0; font-size: 28px; font-weight: 900; line-height: 1.1; letter-spacing: -.02em; font-variant-numeric: lining-nums tabular-nums; overflow-wrap: anywhere; }
@@ -108,8 +113,8 @@ html, main, .sec { overflow-anchor: none; }
 @keyframes rise { from { opacity: 0; transform: translate3d(0, 16px, 0); } to { opacity: 1; transform: none; } }
 @keyframes draw { from { stroke-dashoffset: 420; } to { stroke-dashoffset: 0; } }
 @media (prefers-reduced-motion: reduce) {
-  html { scroll-behavior: auto; }
-  .sec { position: relative; top: auto; height: auto; min-height: 0; }
+  html { scroll-behavior: auto; scroll-snap-type: none; }
+  .sec { position: relative; top: auto; height: auto; min-height: 0; margin: 0 0 18px; }
   .sec-photo { flex: none; height: clamp(160px, 22vw, 250px); }
   .sec::after { display: none; }
   .js .top > *, .js .squiggle path, .js .sec.again .sec-body > * { animation: none; }
@@ -144,7 +149,7 @@ html, main, .sec { overflow-anchor: none; }
 .table-wrap { overflow-x: auto; margin-top: 8px; }
 table { border-collapse: collapse; width: 100%; font-size: 12px; font-variant-numeric: tabular-nums; }
 th, td { padding: 7px 8px; border-bottom: 1px solid var(--line); text-align: right; white-space: nowrap; }
-th:nth-child(-n+2), td:nth-child(-n+2) { text-align: left; }
+th:first-child, td:first-child { text-align: left; }
 thead th { position: sticky; top: 0; background: var(--card); color: var(--muted); font-weight: 800; }
 .foot { margin-top: 18px; font-size: 13px; color: var(--page-muted); }
 
@@ -517,11 +522,12 @@ function num(v) {
   return Number(s);
 }
 
-// Monday of ISO week `week` of `year`, at midnight UTC
+// Thursday that opens ISO week `week` of `year`, at midnight UTC: the Thursday four days before that week's ISO Monday.
+// Weeks run Thursday to Wednesday, so W49 2026 is 26 Nov to 2 Dec and W50 starts 3 Dec.
 function weekStart(year, week) {
   var jan4 = new Date(Date.UTC(year, 0, 4));
   var offset = (jan4.getUTCDay() + 6) % 7;
-  return new Date(Date.UTC(year, 0, 4 - offset + (week - 1) * 7));
+  return new Date(Date.UTC(year, 0, 4 - offset + (week - 1) * 7 - 4));
 }
 
 function weekRecord(row, year, now) {
@@ -551,6 +557,30 @@ function weekRecord(row, year, now) {
   return rec;
 }
 
+/**
+ * Overproduction is reported one week behind: the figure for a week is the one for the week before it,
+ * so W49 shows W48. Week 1 takes the last week in the feed for the year before.
+ */
+function shiftOverprod(years) {
+  var byKey = {}, lastWeek = {};
+  Object.keys(years).forEach(function (y) {
+    years[y].weeks.forEach(function (r) {
+      byKey[y + '-' + r.week] = r;
+      if (!(lastWeek[y] >= r.week)) lastWeek[y] = r.week;
+    });
+  });
+  var shown = [];
+  Object.keys(years).forEach(function (y) {
+    years[y].weeks.forEach(function (r) {
+      var py = y, pw = r.week - 1;
+      if (pw < 1) { py = String(Number(y) - 1); pw = lastWeek[py] || 0; }
+      var src = byKey[py + '-' + pw];
+      shown.push({ rec: r, value: src ? src.overprod : null });
+    });
+  });
+  shown.forEach(function (s) { s.rec.overprod = s.value; });
+}
+
 function build(text, nowOverride) {
   var all = parseCsv(text);
   checkHeader(all[0] || []);
@@ -568,6 +598,8 @@ function build(text, nowOverride) {
     if (rec.hasData && rec.week > years[year].latestWeek) years[year].latestWeek = rec.week;
     if (rec.hasBox && rec.week > years[year].latestBoxWeek) years[year].latestBoxWeek = rec.week;
   });
+  Object.keys(years).forEach(function (y) { years[y].weeks.sort(function (a, b) { return a.week - b.week; }); });
+  shiftOverprod(years);
   return {
     generatedAt: now.toLocaleString("en-GB", {
       timeZone: TZ, day: "2-digit", month: "short", year: "numeric", hour: "2-digit", minute: "2-digit"
@@ -584,32 +616,34 @@ if (typeof window !== 'undefined') window.FeedParser = { build: build, parseCsv:
 // Each tile: t = title, k = data field, dec = decimals, u = unit ('%' for rates), kind = 'bar' (counts) or 'line' (rates),
 // tg = field holding the target or plan (optional), tgName = word used in the legend and the difference text,
 // worse = 'high' or 'low': which direction of the difference is bad (colours the difference).
+// lag = 1: the figure is reported a week behind, so the tile shows the week before (W49 shows W48), compares it with
+// the week before that, and labels its chart with the weeks the figures come from.
 // Cost measures (MPB, hours, head count, errors, absence) are worse when high; throughput is worse when low.
 // Rows are listed in the order given, with at most three tiles per row.
 var SECTIONS = [
   { id: 'production', rows: [
-    [{ t: 'Boxcount', k: 'box', dec: 0, kind: 'bar' }],
+    [{ t: 'Boxcount', k: 'box', dec: 0, kind: 'bar' },
+     { t: 'Overproduction', k: 'overprod', dec: 0, kind: 'bar', lag: 1, worse: 'high' },
+     { t: 'Worked hours', k: 'hoursTotal', dec: 0, kind: 'bar' }],
     [{ t: 'Planned MPB', k: 'mpbWorkedTarget', dec: 2, kind: 'line' },
-     { t: 'Executed MPB', k: 'mpbWorked', dec: 2, kind: 'line', tg: 'mpbWorkedTarget', tgName: 'planned', worse: 'high' }],
+     { t: 'Executed MPB', k: 'mpbWorked', dec: 2, kind: 'line', tg: 'mpbWorkedTarget', tgName: 'planned', worse: 'high' },
+     { t: 'Production hours', k: 'hoursProd', dec: 0, kind: 'bar' }],
     [{ t: 'Production MPB', k: 'mpbProd', dec: 2, kind: 'line', tg: 'mpbProdTarget', tgName: 'target', worse: 'high' },
-     { t: 'Support MPB', k: 'mpbSupport', dec: 2, kind: 'line', tg: 'mpbSupportTarget', tgName: 'target', worse: 'high' }],
-    [{ t: 'Worked hours', k: 'hoursTotal', dec: 0, kind: 'bar' },
-     { t: 'Production hours', k: 'hoursProd', dec: 0, kind: 'bar' },
+     { t: 'Support MPB', k: 'mpbSupport', dec: 2, kind: 'line', tg: 'mpbSupportTarget', tgName: 'target', worse: 'high' },
      { t: 'Support hours', k: 'hoursSupport', dec: 0, kind: 'bar' }],
     [{ t: 'Assembly throughput (units/hr)', k: 'asmThru', dec: 1, kind: 'line', tg: 'asmThruTarget', tgName: 'target', worse: 'low' },
      { t: 'Kitting throughput (units/hr)', k: 'kitThru', dec: 1, kind: 'line', tg: 'kitThruTarget', tgName: 'target', worse: 'low' },
-     { t: 'Trolley kitting throughput (units/hr)', k: 'trolleyThru', dec: 1, kind: 'line' }],
-    [{ t: 'Overproduction', k: 'overprod', dec: 0, kind: 'bar' }]
+     { t: 'Trolley kitting throughput (units/hr)', k: 'trolleyThru', dec: 1, kind: 'line' }]
   ] },
   { id: 'staffing', rows: [
     [{ t: 'Head count actual', k: 'hcActual', dec: 0, kind: 'bar', tg: 'hcPlan', tgName: 'planned', worse: 'high' },
      { t: 'Head count planned', k: 'hcPlan', dec: 0, kind: 'bar' },
      { t: 'Agency fill rate', k: 'fillActual', dec: 2, u: '%', kind: 'line' }],
-    [{ t: 'Resignations', k: 'resign', dec: 0, kind: 'bar' },
-     { t: 'New hires', k: 'hires', dec: 0, kind: 'bar' }],
     [{ t: 'Absence rate: Kaizen', k: 'absKaizen', dec: 2, u: '%', kind: 'line' },
      { t: 'Absence rate: DF', k: 'absDF', dec: 2, u: '%', kind: 'line' },
-     { t: 'Absence rate: AMC', k: 'absAMC', dec: 2, u: '%', kind: 'line' }]
+     { t: 'Absence rate: AMC', k: 'absAMC', dec: 2, u: '%', kind: 'line' }],
+    [{ t: 'Resignations', k: 'resign', dec: 0, kind: 'bar' },
+     { t: 'New hires', k: 'hires', dec: 0, kind: 'bar' }]
   ] },
   { id: 'inventory', rows: [
     [{ t: 'Inventory accuracy GRO', k: 'invGro', dec: 2, u: '%', kind: 'line' },
@@ -621,9 +655,9 @@ var SECTIONS = [
   ] },
   { id: 'inbound', rows: [
     [{ t: 'Emergency transfers', k: 'emergTransfers', dec: 0, kind: 'bar' },
-     { t: 'Late deliveries', k: 'lateDeliveries', dec: 0, kind: 'bar' },
-     { t: 'Swaps', k: 'swaps', dec: 0, kind: 'bar' }],
-    [{ t: 'LTIs', k: 'ltis', dec: 0, kind: 'bar' }]
+     { t: 'Late deliveries', k: 'lateDeliveries', dec: 0, kind: 'bar' }],
+    [{ t: 'Swaps', k: 'swaps', dec: 0, kind: 'bar' },
+     { t: 'LTIs', k: 'ltis', dec: 0, kind: 'bar' }]
   ] },
   { id: 'errors', rows: [
     [{ t: 'Production error rate', k: 'prodErr', dec: 2, u: '%', kind: 'line', tg: 'prodErrTarget', tgName: 'target', worse: 'high' },
@@ -663,6 +697,19 @@ function weekRec(year, week) {
   for (var i = 0; i < ws.length; i++) { if (ws[i].week === week) return ws[i]; }
   return null;
 }
+/** The week before (year, week). Week 1 follows the last week in the feed for the year before. */
+function prevWeekRec(year, week) {
+  var py = String(year), pw = week - 1;
+  if (pw < 1) { py = String(Number(year) - 1); pw = lastWeekOf(py); }
+  if (!DATA.years[py]) return null;
+  return weekRec(py, pw);
+}
+/** The last week number in the feed for a year; 0 when the year is not in the feed. */
+function lastWeekOf(year) {
+  var d = DATA.years[String(year)];
+  if (!d) return 0;
+  return d.weeks.reduce(function (m, r) { return Math.max(m, r.week); }, 0);
+}
 /** Planned and target columns are not results, so they never make a week count as data. */
 var PLAN_FIELD = /Target$|^hcPlan$/;
 /** True when the week has at least one actual value. A zero counts (zero-filled past weeks); a blank does not. */
@@ -681,7 +728,7 @@ function defaultYear() {
   ys.forEach(function (y) { if (DATA.years[y].latestBoxWeek) best = y; });
   return best;
 }
-function weekText(w) { return 'W' + pad2(w.week) + ' (from ' + w.start + ')' + (w.ended ? '' : ' (upcoming)'); }
+function weekText(w) { return 'W' + pad2(w.week) + (w.ended ? '' : ' (upcoming)'); }
 /** The weeks ending at the selected week, from the same year. */
 function windowWeeks(n) {
   var out = [];
@@ -749,7 +796,22 @@ function tileDiff(t, cur, tgt) {
   return res;
 }
 
-function buildTile(t, ws, cur) {
+/** Change against the week before, for figures reported a week behind (overproduction). */
+function weekDiff(t, cur, prev) {
+  var res = { text: '', tone: '' };
+  if (!isNum(cur)) return res;
+  if (!isNum(prev)) { res.text = 'No figure for last week'; return res; }
+  if (prev === 0) { res.text = 'Last week was 0'; return res; }
+  var pct = 100 * (cur / prev - 1);
+  res.text = signText(pct, 1) + '% vs last week';
+  if (Math.abs(pct) >= 0.05 && t.worse) {
+    var bad = t.worse === 'high' ? pct > 0 : pct < 0;
+    res.tone = bad ? 'bad' : 'good';
+  }
+  return res;
+}
+
+function buildTile(t, ws, cur, prev) {
   var u = t.u || '';
   var tile = document.createElement('article');
   tile.className = 'tile';
@@ -782,7 +844,7 @@ function buildTile(t, ws, cur) {
       tg.textContent = ' / ' + fmtDec(tgt, t.dec) + u;
       val.appendChild(tg);
     }
-    var d = tileDiff(t, v, tgt);
+    var d = t.lag ? weekDiff(t, v, prev ? prev[t.k] : null) : tileDiff(t, v, tgt);
     diff.textContent = d.text;
     if (d.tone) diff.className = 'tdiff ' + d.tone;
   }
@@ -799,7 +861,10 @@ function buildTile(t, ws, cur) {
   }
   var b = t.kind === 'bar' ? barBounds(series) : lineBounds(series);
   drawChart(chart, {
-    labels: ws.map(function (w) { return 'W' + pad2(w.week); }),
+    labels: ws.map(function (w) {
+      var src = t.lag ? prevWeekRec(SEL.year, w.week) : w;   // a lagged figure is labelled with the week it comes from
+      return src ? 'W' + pad2(src.week) : '';
+    }),
     type: t.kind, series: series, dec: t.dec, unit: u, yMin: b.yMin, yMax: b.yMax,
     compact: true, emptyText: 'No values in these weeks'
   });
@@ -814,13 +879,15 @@ function buildTile(t, ws, cur) {
 function renderTiles() {
   var ws = windowWeeks(WINDOW_WEEKS);
   var cur = weekRec(SEL.year, SEL.week);
+  var prev = prevWeekRec(SEL.year, SEL.week);
   SECTIONS.forEach(function (sec) {
     var host = $('tiles-' + sec.id);
     host.innerHTML = '';
     sec.rows.forEach(function (row) {
       var r = document.createElement('div');
       r.className = 'tile-row';
-      row.forEach(function (t) { r.appendChild(buildTile(t, ws, cur)); });
+      r.style.setProperty('--cols', String(row.length));
+      row.forEach(function (t) { r.appendChild(buildTile(t, ws, cur, prev)); });
       host.appendChild(r);
     });
   });
@@ -833,7 +900,6 @@ function renderTable() {
   var ws = windowWeeks(TABLE_WEEKS);
   var cols = [
     ['Week', function (w) { return 'W' + pad2(w.week) + (w.ended ? '' : ' (upcoming)'); }],
-    ['Starts', function (w) { return w.start; }],
     ['Boxes', function (w) { return cell(w.box, 0); }],
     ['HC actual', function (w) { return cell(w.hcActual, 0); }],
     ['HC plan', function (w) { return cell(w.hcPlan, 0); }],
@@ -863,7 +929,7 @@ function renderTable() {
 
 function renderAll() {
   var w = weekRec(SEL.year, SEL.week);
-  $('showing').textContent = w ? 'Showing ' + SEL.year + '-W' + pad2(w.week) + ', week starting ' + w.start + (w.ended ? '' : ' (upcoming)') : '';
+  $('showing').textContent = w ? 'Showing ' + SEL.year + '-W' + pad2(w.week) + (w.ended ? '' : ' (upcoming)') : '';
   renderTiles();
   renderTable();
   document.dispatchEvent(new Event('tiles-rendered'));
@@ -974,21 +1040,19 @@ load();
   var reduce = !!(window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches);
   var canObserve = 'IntersectionObserver' in window;
   var inlineScrollBehavior = root.style.scrollBehavior;   // the page's own setting, put back after each jump
+  var inlineScrollSnap = root.style.scrollSnapType;       // the page's own snapping, put back after each jump
   var jump = 0;          // id of the latest jump; an older jump stops as soon as it sees a newer id
-  var moving = false;    // true while a jump runs: the stacking styles wait until it lands
+  var moving = false;    // true while a jump runs: snapping is off until it lands
   var ticking = false;
 
   function show(el) { el.classList.add('is-in'); }
   function clamp(v, lo, hi) { return Math.max(lo, Math.min(hi, v)); }
   function ease(t) { return t < 0.5 ? 4 * t * t * t : 1 - Math.pow(-2 * t + 2, 3) / 2; }
 
-  /** Height of the sticky nav plus a small gap: where a section's top should sit after a jump. */
+  /** Height of the sticky nav plus a small gap: where a section's top sits when the page rests on it. */
   function offset() { return Math.max(STICK, (nav ? nav.offsetHeight : 0) + 8); }
 
-  /**
-   * Natural top of each section, in page coordinates, from layout heights only.
-   * The stacking effect scales and pins sections, which changes their rectangles; heights and margins do not change.
-   */
+  /** Natural top of each section, in page coordinates, from layout heights only. */
   function naturalTops() {
     var y = main.getBoundingClientRect().top + window.pageYOffset;
     return sections.map(function (s) {
@@ -1006,7 +1070,7 @@ load();
     });
   }
 
-  /** Progress bar, active link, and the stacking, dimming and photo drift for the current scroll position. */
+  /** Progress bar, active link, the tall-deck flags and the photo drift for the current scroll position. */
   function update() {
     ticking = false;
     var vh = window.innerHeight || 1;
@@ -1022,25 +1086,15 @@ load();
     setActive(active);
 
     if (reduce || moving) return;
-    sections.forEach(function (s, i) {
-      // Sections taller than the screen pin by their bottom edge, so all their tiles can be read before the next slides over.
-      var pin = Math.min(STICK, vh - s.offsetHeight - 16);
-      s.style.top = pin.toFixed(0) + 'px';
+    sections.forEach(function (s) {
+      // A deck taller than the screen gets a second stop at its bottom (see the snapping rule in the page styles).
+      s.classList.toggle('tall', s.offsetHeight > vh - offset() - 16);
       var r = s.getBoundingClientRect();
       var photo = s.querySelector('.sec-photo');
       if (photo && r.bottom > -200 && r.top < vh + 200) {
         var off = clamp((r.top + r.height / 2 - vh / 2) * -0.06, -24, 24);
         photo.style.setProperty('--py', off.toFixed(1) + 'px');
       }
-      // Stacking: the next section slides over this one, and this one shrinks and dims as it is covered.
-      var next = sections[i + 1];
-      var p = 0;
-      if (next) {
-        var nt = next.getBoundingClientRect().top;
-        p = clamp((vh - nt) / Math.max(1, vh - STICK), 0, 1);
-      }
-      s.style.scale = (1 - 0.05 * p).toFixed(4);
-      s.style.setProperty('--dim', (0.6 * p).toFixed(3));
     });
   }
 
@@ -1048,10 +1102,11 @@ load();
     if (!ticking) { ticking = true; window.requestAnimationFrame(update); }
   }
 
-  /** Ends a jump: smooth scrolling and the stacking styles go back to normal. */
+  /** Ends a jump: smooth scrolling and snapping go back to the page's own settings. */
   function settle() {
     moving = false;
     root.style.scrollBehavior = inlineScrollBehavior;
+    root.style.scrollSnapType = inlineScrollSnap;
     update();
   }
 
@@ -1060,7 +1115,7 @@ load();
     var id = ++jump;
     var from = window.pageYOffset;
     var dist = y - from;
-    var dur = clamp(Math.abs(dist) * 0.35, 500, 1100);
+    var dur = clamp(Math.abs(dist) * 0.5, 700, 1600);
     var start = null;
     if (reduce || Math.abs(dist) < 2) {
       window.scrollTo(0, y);
@@ -1070,6 +1125,7 @@ load();
     }
     moving = true;
     root.style.scrollBehavior = 'auto';   // each step must be instant, not a smooth scroll of its own
+    root.style.scrollSnapType = 'none';   // snapping would stop each step; the page's setting comes back in settle()
     function step(ts) {
       if (id !== jump) return;            // replaced by a newer jump, or handed back to the reader
       if (start === null) start = ts;
